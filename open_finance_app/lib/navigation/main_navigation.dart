@@ -1,76 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:open_finance_app/features/portfolio/dashboard_screen.dart';
+import 'package:open_finance_app/features/portfolio/holdings_screen.dart';
+import 'package:open_finance_app/features/portfolio/transactions_screen.dart';
+import 'package:open_finance_app/features/profile/profile_screen.dart';
 import 'package:open_finance_app/theme/colors.dart';
-import 'package:open_finance_app/widgets/tab_menu.dart';
-import 'package:open_finance_app/features/connections/connections_screen.dart';
-import 'package:open_finance_app/features/profile/profile_home.dart';
 
-/// A widget that provides bottom navigation for the app.
-/// It allows the user to switch between Home (TabMenu), Connections, and Profile screens.
+/// Bottom-navigation shell for the authenticated app: Dashboard, Holdings,
+/// Activity (transactions), and Profile.
 class MainNavigation extends StatefulWidget {
-  /// The client ID used across the different screens.
+  /// The authenticated client's id (sourced from the login/signup response).
   final int clientID;
 
-  /// Constructs a [MainNavigation] widget.
-  const MainNavigation({super.key, required this.clientID});
+  /// The authenticated client's display name (for greetings).
+  final String clientName;
+
+  const MainNavigation({
+    super.key,
+    required this.clientID,
+    this.clientName = '',
+  });
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  // The index of the currently selected bottom navigation item.
   int _selectedIndex = 0;
-
-  // List of pages corresponding to each bottom navigation item.
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
-
-    // Initialize the list of pages with the provided clientID.
     _pages = [
-      TabMenu(clientID: widget.clientID),
-      ConnectionsScreen(clientID: widget.clientID),
-      const ProfileHomeScreen(),
+      DashboardScreen(clientID: widget.clientID, clientName: widget.clientName),
+      const HoldingsScreen(),
+      const TransactionsScreen(),
+      ProfileScreen(clientName: widget.clientName),
     ];
   }
 
-  /// Updates the selected index and refreshes the UI when a navigation item is tapped.
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-  }
+  void _onItemTapped(int index) => setState(() => _selectedIndex = index);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Display the currently selected page.
-      body: _pages[_selectedIndex],
-      // Define the bottom navigation bar.
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: AppColors.primaryColor,
         selectedItemColor: AppColors.secondaryColor,
         unselectedItemColor: AppColors.textSecondary,
         currentIndex: _selectedIndex,
+        type: BottomNavigationBarType.fixed,
         onTap: _onItemTapped,
         items: const [
-          // Home navigation item.
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          // Connections navigation item.
+              icon: Icon(Icons.show_chart), label: 'Holdings'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.link),
-            label: 'Connections',
-          ),
-          // Profile navigation item.
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Profile',
-          ),
+              icon: Icon(Icons.receipt_long), label: 'Activity'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
     );

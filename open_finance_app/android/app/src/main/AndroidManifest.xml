@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for API calls to the backend. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- DEV ONLY: android:usesCleartextTraffic allows plain HTTP to the dev backend
+         (http://10.0.2.2:5280); Android blocks cleartext by default. Remove this
+         before any real/HTTPS deployment. -->
     <application
         android:label="open_finance_app"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -1,31 +1,20 @@
-/// Screen that allows users to add a new bank account to their financial profile.
+/// Confirmation screen that runs the aggregation link flow for a chosen bank.
 ///
-/// This screen presents a form where the user can enter their account number
-/// to connect a new bank account to the OpenFinance system.
+/// With the backend's MockProvider there is no external bank login: tapping
+/// "Connect" calls `POST /connections/link` then `POST /connections/exchange`,
+/// which creates a connection and syncs a deterministic snapshot (accounts,
+/// holdings, transactions). On success it shows the sync counts and pops `true`
+/// so the dashboard refreshes.
 library;
-import 'package:flutter/material.dart';
-import 'package:open_finance_app/features/profile/profile_home.dart';
-import 'package:open_finance_app/features/wallet/summary_screen.dart';
-import 'package:open_finance_app/navigation/main_navigation.dart';
-import 'package:open_finance_app/theme/colors.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:open_finance_app/api/api_endpoints.dart';
-import 'package:open_finance_app/widgets/tab_menu.dart';
-import 'package:open_finance_app/features/connections/connections_screen.dart';
 
-/// A screen widget that allows users to add a new bank account connection.
-///
-/// This screen takes the bank ID, name, and client ID as required parameters
-/// to establish a connection between the user's account and the selected bank.
+import 'package:flutter/material.dart';
+import 'package:open_finance_app/models/sync_result.dart';
+import 'package:open_finance_app/services/connection_service.dart';
+import 'package:open_finance_app/theme/colors.dart';
+
 class AddAccountScreen extends StatefulWidget {
-  /// The unique identifier of the bank to connect to
   final int bankId;
-  
-  /// The display name of the bank
   final String bankName;
-  
-  /// The client's unique identifier
   final int clientID;
 
   const AddAccountScreen({
@@ -39,122 +28,29 @@ class AddAccountScreen extends StatefulWidget {
   State<AddAccountScreen> createState() => _AddAccountScreenState();
 }
 
-/// The state class for the AddAccountScreen.
 class _AddAccountScreenState extends State<AddAccountScreen> {
-  /// Key for the form to enable validation
-  final _formKey = GlobalKey<FormState>();
-  
-  /// Controller for the account number text input
-  final _accountNumberController = TextEditingController();
-  
-  /// Flag to indicate whether a network request is in progress
+  final _connectionService = ConnectionService();
   bool _isLoading = false;
+  SyncResult? _result;
 
-  @override
-  void dispose() {
-    _accountNumberController.dispose();
-    super.dispose();
-  }
-
-  /// Validates and submits the form data to the API.
-  ///
-  /// This method validates the input, sends the account connection request
-  /// to the backend API, and handles success or error responses.
-  Future<void> _submitForm() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
+  Future<void> _connect() async {
+    setState(() => _isLoading = true);
     try {
-      final url = Uri.parse(ApiEndpoints.addConnection);
-
-      final requestBody = {
-        'clientID': widget.clientID,
-        'bankID': widget.bankId,
-        'accountNumber': _accountNumberController.text,
-      };
-
-      debugPrint('Sending request to: $url');
-      debugPrint('Request body: ${jsonEncode(requestBody)}');
-
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(requestBody),
-      );
-
-      debugPrint('Response status code: ${response.statusCode}');
-      debugPrint('Response body: ${response.body}');
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        // Show success message and return to previous screen
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Account added successfully')),
-          );
-          Navigator.pop(context, true);
-        }
-      } else {
-        // Parse error message from response if available
-        String errorMsg = 'Failed to add account: ${response.statusCode}';
-        try {
-          final errorData = jsonDecode(response.body);
-          if (errorData != null && errorData['message'] != null) {
-            errorMsg = errorData['message'];
-          }
-        } catch (e) {
-          // If parsing fails, use the default error message
-        }
-        throw Exception(errorMsg);
-      }
+      // Start the provider link session, then exchange it to create + sync the
+      // connection. The MockProvider ignores the public token.
+      await _connectionService.createLinkSession();
+      final result = await _connectionService.exchange(bankId: widget.bankId);
+      if (!mounted) return;
+      setState(() => _result = result);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content:
-                  Text('Error: ${e.toString().replaceAll('Exception: ', '')}')),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'Failed to link: ${e.toString().replaceAll('Exception: ', '')}')),
+      );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  /// Handles navigation when a bottom navigation item is tapped.
-  ///
-  /// [index] The index of the tapped navigation item.
-  void _onItemTapped(int index) {
-    if (index == 0) {
-      // Navigate to Home (TabMenu)
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => MainNavigation(clientID: widget.clientID),
-        ),
-      );
-    } else if (index == 1) {
-      // Navigate to Connections
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ConnectionsScreen(clientID: widget.clientID),
-        ),
-      );
-    } else if (index == 2) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ProfileHomeScreen(),
-        ),
-      );
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -163,93 +59,106 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primaryColor,
-        title: const Text(
-          "Good morning, John!",
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        centerTitle: true,
+        title: Text('Connect ${widget.bankName}',
+            style: const TextStyle(color: AppColors.textSecondary)),
         iconTheme: const IconThemeData(color: AppColors.textSecondary),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Enter your account number",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _accountNumberController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Account Number',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter your account number';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _submitForm,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryColor,
-                      foregroundColor: AppColors.textSecondary,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: AppColors.textSecondary,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : const Text("Connect Account"),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: _result == null ? _buildConfirm() : _buildResult(_result!),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: AppColors.primaryColor,
-        selectedItemColor: AppColors.secondaryColor,
-        unselectedItemColor: AppColors.textSecondary,
-        currentIndex: 1, // Set to 1 since this is related to Connections tab
-        onTap: _onItemTapped,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Home',
+    );
+  }
+
+  Widget _buildConfirm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        const Icon(Icons.account_balance,
+            size: 56, color: AppColors.primaryColor),
+        const SizedBox(height: 16),
+        Text('Link ${widget.bankName}',
+            textAlign: TextAlign.center,
+            style:
+                const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text(
+          'We\'ll securely connect this institution and import your accounts, '
+          'holdings and transactions.',
+          textAlign: TextAlign.center,
+        ),
+        const Spacer(),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _connect,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryColor,
+            foregroundColor: AppColors.textSecondary,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.link),
-            label: 'Connections',
+          child: _isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                      color: AppColors.textSecondary, strokeWidth: 2),
+                )
+              : const Text('Connect'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResult(SyncResult result) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        const Icon(Icons.check_circle,
+            size: 56, color: AppColors.accentGreen),
+        const SizedBox(height: 16),
+        const Text('Account linked!',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        _SummaryRow(label: 'Accounts', value: result.accounts),
+        _SummaryRow(label: 'Holdings', value: result.holdings),
+        _SummaryRow(label: 'Transactions', value: result.transactions),
+        const Spacer(),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryColor,
+            foregroundColor: AppColors.textSecondary,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Profile',
-          ),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final String label;
+  final int value;
+  const _SummaryRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 16)),
+          Text('$value',
+              style: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),
     );
