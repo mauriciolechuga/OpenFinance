@@ -2,6 +2,7 @@ import 'package:open_finance_app/api/api_endpoints.dart';
 import 'package:open_finance_app/models/account.dart';
 import 'package:open_finance_app/models/holding.dart';
 import 'package:open_finance_app/models/net_worth.dart';
+import 'package:open_finance_app/models/net_worth_history.dart';
 import 'package:open_finance_app/models/transaction.dart';
 import 'package:open_finance_app/services/api_client.dart';
 
@@ -16,6 +17,12 @@ class PortfolioService {
   Future<NetWorth> fetchNetWorth() async {
     final json = await _api.get(ApiEndpoints.netWorth);
     return NetWorth.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Net-worth history series. Pass [days] to limit to the last N calendar days.
+  Future<NetWorthHistory> fetchNetWorthHistory({int? days}) async {
+    final json = await _api.get(ApiEndpoints.netWorthHistory(days: days));
+    return NetWorthHistory.fromJson(json as Map<String, dynamic>);
   }
 
   Future<List<Account>> fetchAccounts() async {
