@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:open_finance_app/features/portfolio/analysis_screen.dart';
 import 'package:open_finance_app/features/portfolio/dashboard_screen.dart';
 import 'package:open_finance_app/features/portfolio/holdings_screen.dart';
 import 'package:open_finance_app/features/portfolio/transactions_screen.dart';
@@ -6,7 +7,7 @@ import 'package:open_finance_app/features/profile/profile_screen.dart';
 import 'package:open_finance_app/theme/colors.dart';
 
 /// Bottom-navigation shell for the authenticated app: Dashboard, Holdings,
-/// Activity (transactions), and Profile.
+/// Activity (transactions), Trends (net-worth history), and Profile.
 class MainNavigation extends StatefulWidget {
   /// The authenticated client's id (sourced from the login/signup response).
   final int clientID;
@@ -35,6 +36,7 @@ class _MainNavigationState extends State<MainNavigation> {
       DashboardScreen(clientID: widget.clientID, clientName: widget.clientName),
       const HoldingsScreen(),
       const TransactionsScreen(),
+      const AnalysisScreen(),
       ProfileScreen(clientName: widget.clientName),
     ];
   }
@@ -58,6 +60,8 @@ class _MainNavigationState extends State<MainNavigation> {
               icon: Icon(Icons.show_chart), label: 'Holdings'),
           BottomNavigationBarItem(
               icon: Icon(Icons.receipt_long), label: 'Activity'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.trending_up), label: 'Trends'),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),

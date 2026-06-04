@@ -3,6 +3,7 @@ import 'package:open_finance_app/models/account.dart';
 import 'package:open_finance_app/models/auth_response.dart';
 import 'package:open_finance_app/models/holding.dart';
 import 'package:open_finance_app/models/net_worth.dart';
+import 'package:open_finance_app/models/net_worth_history.dart';
 import 'package:open_finance_app/models/sync_result.dart';
 import 'package:open_finance_app/models/transaction.dart';
 
@@ -73,6 +74,32 @@ void main() {
     });
     expect(nw.netWorth, 26290.27);
     expect(nw.currency, 'CAD');
+  });
+
+  test('NetWorthHistory.fromJson parses the points series', () {
+    final history = NetWorthHistory.fromJson({
+      'clientId': 1,
+      'points': [
+        {'date': '2026-06-01T00:00:00Z', 'netWorth': 25000, 'currency': 'CAD'},
+        {'date': '2026-06-02T00:00:00Z', 'netWorth': 26290.27, 'currency': 'CAD'},
+      ],
+      'timestamp': '2026-06-02T12:00:00Z',
+    });
+    expect(history.clientId, 1);
+    expect(history.points, hasLength(2));
+    expect(history.points.first.netWorth, 25000.0);
+    expect(history.points.last.netWorth, 26290.27);
+    expect(history.currency, 'CAD');
+  });
+
+  test('NetWorthHistory.fromJson handles an empty series', () {
+    final history = NetWorthHistory.fromJson({
+      'clientId': 1,
+      'points': <dynamic>[],
+      'timestamp': '2026-06-02T12:00:00Z',
+    });
+    expect(history.points, isEmpty);
+    expect(history.currency, 'CAD');
   });
 
   test('SyncResult.fromJson reads counts', () {

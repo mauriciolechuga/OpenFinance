@@ -27,6 +27,14 @@ class ApiEndpoints {
 
   // --- Portfolio read models (JWT) ---
   static const String netWorth = '$baseUrl/portfolio/networth';
+
+  /// Net-worth-over-time series. Pass [days] to limit to the last N calendar
+  /// days; omit it for the full history.
+  static String netWorthHistory({int? days}) =>
+      days == null || days <= 0
+          ? '$baseUrl/portfolio/networth/history'
+          : '$baseUrl/portfolio/networth/history?days=$days';
+
   static const String accounts = '$baseUrl/portfolio/accounts';
   static const String holdings = '$baseUrl/portfolio/holdings';
   static const String transactions = '$baseUrl/portfolio/transactions';
